@@ -10,3 +10,12 @@ dist/
 packages/web/src/**/*.js
 packages/web/src/**/*.d.ts
 packages/web/src/**/*.d.ts.map
+packages/api/src/**/*.js
+packages/api/src/**/*.d.ts
+packages/api/src/**/*.d.ts.map
+packages/*/*.config.js
+packages/*/*.config.d.ts
+packages/*/*.config.d.ts.map
+
+# Vercel build output
+.vercel/

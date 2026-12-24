@@ -67,9 +67,9 @@ recipesRouter.post('/import-pdf', async (c) => {
       return c.json({ error: 'Only PDF, JPG, and PNG files are supported' }, 400)
     }
 
-    const maxSize = 10 * 1024 * 1024 // 10MB
+    const maxSize = 4 * 1024 * 1024 // 4MB, under Vercel's 4.5MB function request body limit
     if (file.size > maxSize) {
-      return c.json({ error: 'File too large. Maximum size is 10MB.' }, 413)
+      return c.json({ error: 'File too large. Maximum size is 4MB.' }, 413)
     }
 
     const arrayBuffer = await file.arrayBuffer()

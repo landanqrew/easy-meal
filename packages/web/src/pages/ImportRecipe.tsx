@@ -26,8 +26,8 @@ export default function ImportRecipe() {
       return
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      setError('File is too large. Maximum size is 10MB.')
+    if (file.size > 4 * 1024 * 1024) {
+      setError('File is too large. Maximum size is 4MB.')
       setState('error')
       return
     }
@@ -127,7 +127,7 @@ export default function ImportRecipe() {
             <p style={styles.dropText}>
               Drop a file here, or click to select
             </p>
-            <p style={styles.dropHint}>PDF, JPG, or PNG — max 10MB</p>
+            <p style={styles.dropHint}>PDF, JPG, or PNG — max 4MB</p>
             <input
               ref={fileInputRef}
               type="file"

@@ -2,10 +2,14 @@ import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { db } from '../db'
 
+// Set by Vercel on every deployment; lets preview deployments authenticate against their own URL
+const vercelDeploymentUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined
+
 export const auth = betterAuth({
-  baseURL: process.env.BETTER_AUTH_URL || 'http://localhost:3001',
+  baseURL: process.env.BETTER_AUTH_URL || vercelDeploymentUrl || 'http://localhost:3001',
   trustedOrigins: [
     process.env.FRONTEND_URL || 'http://localhost:5173',
+    ...(vercelDeploymentUrl ? [vercelDeploymentUrl] : []),
     'http://localhost:3000',
     'http://localhost:5173',
   ],

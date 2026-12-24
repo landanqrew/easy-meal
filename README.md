@@ -17,7 +17,7 @@ A web application that streamlines meal preparation—from AI-powered recipe cre
 - **Database**: PostgreSQL with Drizzle ORM
 - **Authentication**: Better Auth (email/password + Google OAuth)
 - **AI**: Google Gemini 3.0 Flash
-- **Deployment**: Google Cloud Run
+- **Deployment**: Vercel (static SPA + Hono as a Vercel Function), Neon Postgres
 
 ## Prerequisites
 
@@ -107,17 +107,17 @@ easy-meal/
 │   │   │   ├── lib/          # Auth, AI, utilities
 │   │   │   ├── middleware/   # Error handling, security
 │   │   │   └── routes/       # API endpoints
-│   │   └── Dockerfile
 │   ├── web/          # Frontend (React + Vite)
 │   │   ├── src/
 │   │   │   ├── lib/          # Auth client
 │   │   │   └── pages/        # React components
-│   │   └── Dockerfile
 │   └── shared/       # Shared TypeScript types
 ├── docs/
 │   └── deployment.md # Detailed deployment guide
+├── scripts/
+│   └── build-vercel.ts # Builds web + API into Vercel's build output
 ├── docker-compose.yml
-├── cloudbuild.yaml   # GCP Cloud Build config
+├── vercel.json
 └── project-plan.md   # Project roadmap
 ```
 
@@ -168,77 +168,29 @@ easy-meal/
 - `GET /api/grocery-lists/:id` - Get list with items
 - `PATCH /api/grocery-lists/:id/items/:itemId` - Toggle item checked
 
-## Deployment to Google Cloud Run
+## Deployment to Vercel
 
-### Quick Start
+The web app and API deploy together as one Vercel project: Vercel serves the Vite build as static files and runs the Hono API as a Vercel Function under `/api/*`.
 
-1. **Install Google Cloud CLI**
+1. Create a [Neon](https://neon.tech) database and push the schema with its direct connection string:
    ```bash
-   # macOS
-   brew install google-cloud-sdk
-
-   # Or download from https://cloud.google.com/sdk/docs/install
+   DATABASE_URL="DIRECT_NEON_URL" bun run db:push
    ```
+2. Import the repository in Vercel (root directory = repository root; `vercel.json` configures the build).
+3. Set the environment variables below and deploy. Pushes to `main` deploy to production.
 
-2. **Authenticate and Create Project**
-   ```bash
-   gcloud auth login
-   gcloud projects create easy-meal-prod
-   gcloud config set project easy-meal-prod
-   ```
-
-3. **Enable Required APIs**
-   ```bash
-   gcloud services enable \
-     run.googleapis.com \
-     sqladmin.googleapis.com \
-     secretmanager.googleapis.com \
-     cloudbuild.googleapis.com
-   ```
-
-4. **Create Cloud SQL Database**
-   ```bash
-   # Create instance (this takes a few minutes)
-   gcloud sql instances create easy-meal-db \
-     --database-version=POSTGRES_15 \
-     --tier=db-f1-micro \
-     --region=us-central1
-
-   # Create database and user
-   gcloud sql databases create easymeal --instance=easy-meal-db
-   gcloud sql users create easymeal --instance=easy-meal-db --password=YOUR_SECURE_PASSWORD
-   ```
-
-5. **Configure Secrets**
-   ```bash
-   # Database URL
-   echo -n "postgresql://easymeal:YOUR_PASSWORD@/easymeal?host=/cloudsql/PROJECT_ID:us-central1:easy-meal-db" | \
-     gcloud secrets create easy-meal-db-url --data-file=-
-
-   # Auth secret (generate random string)
-   openssl rand -base64 32 | gcloud secrets create easy-meal-auth-secret --data-file=-
-
-   # Gemini API key
-   echo -n "YOUR_GEMINI_API_KEY" | gcloud secrets create easy-meal-ai-key --data-file=-
-   ```
-
-6. **Deploy**
-   ```bash
-   # Build and deploy (from project root)
-   gcloud builds submit --config=cloudbuild.yaml
-   ```
-
-For detailed deployment instructions, see [docs/deployment.md](docs/deployment.md).
+For detailed instructions, including migrating data from Cloud SQL, see [docs/deployment.md](docs/deployment.md).
 
 ### Environment Variables (Production)
 
 | Variable | Description |
 |----------|-------------|
-| `DATABASE_URL` | Cloud SQL connection string |
+| `DATABASE_URL` | Neon pooled connection string |
 | `BETTER_AUTH_SECRET` | Session signing secret |
-| `BETTER_AUTH_URL` | API public URL |
-| `FRONTEND_URL` | Web public URL |
-| `GOOGLE_AI_API_KEY` | Gemini API key |
+| `BETTER_AUTH_URL` | Public URL (production only; previews use `VERCEL_URL`) |
+| `FRONTEND_URL` | Public URL (production only) |
+| `GEMINI_API_KEY` | Gemini API key |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth credentials |
 | `SENTRY_DSN` | (Optional) Error tracking |
 
 ## Contributing
