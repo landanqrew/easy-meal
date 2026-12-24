@@ -9,7 +9,7 @@ A web application that streamlines meal preparation — from AI-powered recipe c
 - **Database**: PostgreSQL with Drizzle ORM
 - **Auth**: Better Auth (email/password + Google OAuth)
 - **AI**: Google Gemini (recipe generation)
-- **Deployment**: Google Cloud Run
+- **Deployment**: Vercel — one project: static SPA + Hono as a Vercel Function (`scripts/build-vercel.ts`), Neon Postgres
 - **Monorepo**: Bun workspaces (`packages/api`, `packages/web`, `packages/shared`)
 
 ## Architecture
@@ -39,6 +39,7 @@ packages/
 | `bun run db:push` | Push Drizzle schema to database |
 | `bun run db:studio` | Open Drizzle Studio GUI |
 | `bun run test` | Run unit tests (bun test) |
+| `bun run build:vercel` | Build web + API into `.vercel/output` (Vercel Build Output API) |
 
 Tests live in `packages/api/src/lib/*.test.ts` and cover pure utility functions (units, dates, invite codes, preferences).
 

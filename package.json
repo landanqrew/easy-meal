@@ -6,6 +6,7 @@
     "dev": "bun run --parallel dev:web dev:api",
     "dev:web": "bun run --cwd packages/web dev",
     "dev:api": "bun run --cwd packages/api dev",
+    "build:vercel": "bun scripts/build-vercel.ts",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",
     "db:push": "bun run --cwd packages/api db:push",
