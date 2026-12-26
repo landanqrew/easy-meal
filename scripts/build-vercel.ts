@@ -18,6 +18,8 @@ const routes = [
   { src: '/assets/(.*)', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
   { src: '/api/(.*)', dest: '/api' },
   { src: '/health', dest: '/api' },
+  // OAuth discovery for MCP clients
+  { src: '/\\.well-known/oauth-(.*)', dest: '/api' },
   { handle: 'filesystem' },
   // SPA routing: anything that isn't a static file falls back to index.html
   { src: '/(.*)', dest: '/index.html' },

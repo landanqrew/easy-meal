@@ -9,7 +9,7 @@ Easy Meal deploys as a single Vercel project backed by a Neon Postgres database.
 | Output | Source | Served at |
 |--------|--------|-----------|
 | `static/` | Vite build of `packages/web` | `/*` (SPA fallback to `index.html`) |
-| `functions/api.func/` | `packages/api/src/vercel.ts` bundled into one file | `/api/*` and `/health` |
+| `functions/api.func/` | `packages/api/src/vercel.ts` bundled into one file | `/api/*`, `/health` and `/.well-known/oauth-*` |
 
 The frontend and API share one origin, so auth cookies work without CORS or a proxy. The API function runs on Node.js 22 with a 60 second timeout; the Bun server (`packages/api/src/index.ts`) is still used for local development.
 
@@ -72,6 +72,20 @@ In Google Cloud Console → Credentials, add to the OAuth client:
 - **Authorized redirect URI**: `https://your-domain/api/auth/callback/google`
 
 Preview URLs change per deployment, so Google sign-in only works on production. Email/password sign-in works on previews.
+
+## 5. MCP server
+
+AI assistants connect to `https://your-domain/api/mcp`. They register themselves, then send the user through the normal login and a consent page (OAuth 2.1), so there are no keys to configure.
+
+- **Database**: the OAuth tables must exist before clients can connect. For an existing database, run `db:push` against the **direct** connection string and review the changes it lists; they should only add the `jwks` and `oauth_*` tables.
+- **URLs**: `BETTER_AUTH_URL` determines the MCP server's identity, and `FRONTEND_URL` where the login and consent pages live. Changing `BETTER_AUTH_URL` invalidates existing connections.
+- **Access**: a connection can act on the user's whole household. Access tokens last 1 hour and are renewed with refresh tokens valid for 30 days. Users can disconnect an app from their profile page, which cuts off its access immediately.
+
+To connect from Claude Code:
+
+```bash
+claude mcp add --transport http easy-meal https://your-domain/api/mcp
+```
 
 ## Limits to know
 

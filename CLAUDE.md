@@ -39,9 +39,16 @@ packages/
 | `bun run db:push` | Push Drizzle schema to database |
 | `bun run db:studio` | Open Drizzle Studio GUI |
 | `bun run test` | Run unit tests (bun test) |
+| `bun run test:mcp` | Run the MCP + OAuth integration tests (needs the database running) |
 | `bun run build:vercel` | Build web + API into `.vercel/output` (Vercel Build Output API) |
 
 Tests live in `packages/api/src/lib/*.test.ts` and cover pure utility functions (units, dates, invite codes, preferences).
+
+## MCP Server
+
+`/api/mcp` exposes recipes, meal plans and grocery lists to AI assistants. It is an OAuth-protected resource (Better Auth `oauthProvider`).
+- Tools (`packages/api/src/lib/mcp-tools.ts`) call the existing API routes in-process, so household authorization stays in the routes; don't query the database from tools
+- Those calls identify the user through the `mcpUserId` Hono binding, read in `getSession`; never set it from request data
 
 ## Design System
 

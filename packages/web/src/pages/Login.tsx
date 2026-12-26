@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
-import { signIn } from '../lib/auth'
+import { useLocation, useNavigate, Link } from 'react-router-dom'
+import { signIn, isOAuthRedirect } from '../lib/auth'
 import { colors, radius } from '../lib/theme'
 
 export default function Login() {
   const navigate = useNavigate()
+  const { search } = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -19,7 +20,7 @@ export default function Login() {
       const result = await signIn.email({ email, password })
       if (result.error) {
         setError(result.error.message || 'Login failed')
-      } else {
+      } else if (!isOAuthRedirect(result.data)) {
         navigate('/')
       }
     } catch (err) {
@@ -88,7 +89,7 @@ export default function Login() {
         </button>
 
         <p style={styles.footer}>
-          Don't have an account? <Link to="/register" style={{ color: colors.primary, fontWeight: 600 }}>Sign up</Link>
+          Don't have an account? <Link to={`/register${search}`} style={{ color: colors.primary, fontWeight: 600 }}>Sign up</Link>
         </p>
       </div>
     </div>
