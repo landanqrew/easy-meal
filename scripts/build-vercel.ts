@@ -29,7 +29,7 @@ const functionConfig = {
   launcherType: 'Nodejs',
   // Leave the request body unparsed so Hono can read it
   shouldAddHelpers: false,
-  // Gemini generation and PDF import can take well over the default timeout
+  // AI generation and PDF import can take well over the default timeout
   maxDuration: 60,
 }
 

@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import type { GeneratedRecipe } from '@easy-meal/shared'
 import { chatRecipeGeneration, extractRecipeFromPDF, generateRecipe, normalizeIngredients } from './ai'
 
-// Live calls to Gemini: opt in with `bun run test:integration` (requires GEMINI_API_KEY)
-const enabled = Boolean(process.env.RUN_AI_INTEGRATION && process.env.GEMINI_API_KEY)
+// Live calls through OpenRouter: opt in with `bun run test:integration` (requires OPENROUTER_API_KEY)
+const enabled = Boolean(process.env.RUN_AI_INTEGRATION && process.env.OPENROUTER_API_KEY)
 const AI_TIMEOUT_MS = 60_000
 
 const INGREDIENT_CATEGORIES = ['produce', 'dairy', 'meat', 'seafood', 'pantry', 'frozen', 'bakery', 'beverages', 'other']
@@ -46,7 +46,7 @@ function buildTextPdf(lines: string[]): string {
   return Buffer.from(pdf, 'latin1').toString('base64')
 }
 
-describe.skipIf(!enabled)('AI service (live Gemini)', () => {
+describe.skipIf(!enabled)('AI service (live OpenRouter)', () => {
   test('generateRecipe returns a structured recipe honoring preferences', async () => {
     const recipe = await generateRecipe({
       protein: 'chicken',

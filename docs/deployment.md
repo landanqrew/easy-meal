@@ -53,8 +53,8 @@ Every push to `main` deploys to production; every other branch gets a preview de
 |----------|--------------|-------|
 | `DATABASE_URL` | All | Neon **pooled** connection string |
 | `BETTER_AUTH_SECRET` | All | `openssl rand -base64 32` |
-| `GEMINI_API_KEY` | All | Google AI Studio API key (API fails to start in production without it) |
-| `GEMINI_MODEL` | Optional | Overrides the default `gemini-3.8-flash` |
+| `OPENROUTER_API_KEY` | All | OpenRouter API key (API fails to start in production without it) |
+| `AI_MODEL` | Optional | OpenRouter model id; defaults to `google/gemini-3.8-flash` |
 | `GOOGLE_CLIENT_ID` | All | Google OAuth client ID |
 | `GOOGLE_CLIENT_SECRET` | All | Google OAuth client secret |
 | `BETTER_AUTH_URL` | Production | `https://your-domain` |

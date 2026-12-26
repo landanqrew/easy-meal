@@ -1,15 +1,37 @@
-import { GoogleGenAI, Type, type ContentListUnion, type Schema } from '@google/genai'
+import OpenAI from 'openai'
+import type {
+  ChatCompletionContentPart,
+  ChatCompletionCreateParamsNonStreaming,
+} from 'openai/resources/chat/completions'
 import type { RecipePreferences, GeneratedRecipe } from '@easy-meal/shared'
 import { buildPreferencesPrompt } from '../lib/preferences'
 
-const apiKey = process.env.GEMINI_API_KEY
-if (!apiKey && process.env.NODE_ENV === 'production') {
-  throw new Error('GEMINI_API_KEY must be set in production')
+if (!process.env.OPENROUTER_API_KEY && process.env.NODE_ENV === 'production') {
+  throw new Error('OPENROUTER_API_KEY must be set in production')
 }
 
-const ai = new GoogleGenAI({ apiKey })
+export const AI_MODEL = process.env.AI_MODEL || 'google/gemini-3.8-flash'
 
-export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
+let client: OpenAI | undefined
+
+// Created lazily so the API can still boot in development without a key
+function getClient(): OpenAI {
+  const apiKey = process.env.OPENROUTER_API_KEY
+  if (!apiKey) {
+    throw new Error('OPENROUTER_API_KEY is not set')
+  }
+  client ??= new OpenAI({
+    apiKey,
+    baseURL: 'https://openrouter.ai/api/v1',
+    defaultHeaders: { 'X-OpenRouter-Title': 'Easy Meal' },
+  })
+  return client
+}
+
+// OpenRouter-specific routing option, not part of the OpenAI SDK types
+type OpenRouterParams = ChatCompletionCreateParamsNonStreaming & {
+  provider?: { require_parameters?: boolean }
+}
 
 export type { RecipePreferences, GeneratedRecipe }
 
@@ -17,96 +39,121 @@ export type { RecipePreferences, GeneratedRecipe }
 // STRUCTURED OUTPUT
 // ============================================================================
 
+type JsonSchema = Record<string, unknown>
+
 const INGREDIENT_CATEGORIES = ['produce', 'dairy', 'meat', 'seafood', 'pantry', 'frozen', 'bakery', 'beverages', 'other']
 const RECIPE_TYPES = ['full_meal', 'entree', 'side', 'dessert', 'appetizer', 'snack', 'drink', 'other']
 
-const RECIPE_PROPERTIES: Record<string, Schema> = {
-  title: { type: Type.STRING },
-  description: { type: Type.STRING },
-  servings: { type: Type.INTEGER },
-  prepTime: { type: Type.INTEGER },
-  cookTime: { type: Type.INTEGER },
-  cuisine: { type: Type.STRING },
-  type: { type: Type.STRING, enum: RECIPE_TYPES },
-  ingredients: {
-    type: Type.ARRAY,
-    items: {
-      type: Type.OBJECT,
-      properties: {
-        name: { type: Type.STRING },
-        quantity: { type: Type.NUMBER },
-        unit: { type: Type.STRING },
-        category: { type: Type.STRING, enum: INGREDIENT_CATEGORIES },
-        preparation: { type: Type.STRING },
+const RECIPE_SCHEMA: JsonSchema = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    description: { type: 'string' },
+    servings: { type: 'integer' },
+    prepTime: { type: 'integer' },
+    cookTime: { type: 'integer' },
+    cuisine: { type: 'string' },
+    type: { type: 'string', enum: RECIPE_TYPES },
+    ingredients: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+          quantity: { type: 'number' },
+          unit: { type: 'string' },
+          category: { type: 'string', enum: INGREDIENT_CATEGORIES },
+          preparation: { type: 'string' },
+        },
+        required: ['name', 'quantity', 'unit', 'category'],
+        additionalProperties: false,
       },
-      required: ['name', 'quantity', 'unit', 'category'],
+    },
+    instructions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          stepNumber: { type: 'integer' },
+          text: { type: 'string' },
+        },
+        required: ['stepNumber', 'text'],
+        additionalProperties: false,
+      },
     },
   },
-  instructions: {
-    type: Type.ARRAY,
-    items: {
-      type: Type.OBJECT,
-      properties: {
-        stepNumber: { type: Type.INTEGER },
-        text: { type: Type.STRING },
-      },
-      required: ['stepNumber', 'text'],
-    },
-  },
-}
-
-const RECIPE_SCHEMA: Schema = {
-  type: Type.OBJECT,
-  properties: RECIPE_PROPERTIES,
   required: ['title', 'description', 'servings', 'prepTime', 'cookTime', 'cuisine', 'type', 'ingredients', 'instructions'],
+  additionalProperties: false,
 }
 
 // Extraction may legitimately find no recipe, so the model returns either a full recipe or an error marker
-const EXTRACTION_SCHEMA: Schema = {
+const EXTRACTION_SCHEMA: JsonSchema = {
   anyOf: [
     RECIPE_SCHEMA,
     {
-      type: Type.OBJECT,
-      properties: { error: { type: Type.STRING, enum: ['no_recipe_found'] } },
+      type: 'object',
+      properties: { error: { type: 'string', enum: ['no_recipe_found'] } },
       required: ['error'],
+      additionalProperties: false,
     },
   ],
 }
 
-const INGREDIENT_MATCHES_SCHEMA: Schema = {
-  type: Type.OBJECT,
+const INGREDIENT_MATCHES_SCHEMA: JsonSchema = {
+  type: 'object',
   properties: {
     matches: {
-      type: Type.ARRAY,
+      type: 'array',
       items: {
-        type: Type.OBJECT,
+        type: 'object',
         properties: {
-          recipeIngredient: { type: Type.STRING },
-          matchedTo: { type: Type.STRING },
-          isNew: { type: Type.BOOLEAN },
-          category: { type: Type.STRING, enum: INGREDIENT_CATEGORIES },
+          recipeIngredient: { type: 'string' },
+          matchedTo: { type: 'string' },
+          isNew: { type: 'boolean' },
+          category: { type: 'string', enum: INGREDIENT_CATEGORIES },
         },
         required: ['recipeIngredient', 'matchedTo', 'isNew'],
+        additionalProperties: false,
       },
     },
   },
   required: ['matches'],
+  additionalProperties: false,
 }
 
-async function generateJson<T>(contents: ContentListUnion, responseSchema: Schema): Promise<T> {
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODEL,
-    contents,
-    config: { responseMimeType: 'application/json', responseSchema },
-  })
-  if (!response.text) {
+async function complete(params: OpenRouterParams): Promise<string> {
+  const completion = await getClient().chat.completions.create(params)
+  const text = completion.choices[0]?.message.content
+  if (!text) {
     throw new Error('Empty response from AI')
   }
-  return JSON.parse(response.text) as T
+  return text
+}
+
+async function generateJson<T>(
+  content: string | ChatCompletionContentPart[],
+  schemaName: string,
+  schema: JsonSchema
+): Promise<T> {
+  const text = await complete({
+    model: AI_MODEL,
+    messages: [{ role: 'user', content }],
+    response_format: { type: 'json_schema', json_schema: { name: schemaName, strict: true, schema } },
+    // Only route to providers that honor response_format
+    provider: { require_parameters: true },
+  })
+  return JSON.parse(text) as T
 }
 
 function isCompleteRecipe(recipe: Partial<GeneratedRecipe>): recipe is GeneratedRecipe {
   return Boolean(recipe.title && recipe.ingredients?.length && recipe.instructions?.length)
+}
+
+function documentPart(base64: string, mimeType: string): ChatCompletionContentPart {
+  const dataUrl = `data:${mimeType};base64,${base64}`
+  return mimeType === 'application/pdf'
+    ? { type: 'file', file: { filename: 'recipe.pdf', file_data: dataUrl } }
+    : { type: 'image_url', image_url: { url: dataUrl } }
 }
 
 // ============================================================================
@@ -155,6 +202,7 @@ export async function generateRecipe(preferences: RecipePreferences): Promise<Ge
 
   const recipe = await generateJson<Partial<GeneratedRecipe>>(
     `${RECIPE_GENERATION_PROMPT}\n\nUser Preferences:\n${userPreferences}`,
+    'recipe',
     RECIPE_SCHEMA
   )
 
@@ -235,24 +283,10 @@ export async function chatRecipeGeneration(
     systemPrompt += `\n\nIMPORTANT: The user has the following dietary restrictions that MUST be respected: ${dietaryRestrictions.join(', ')}. Never suggest ingredients that violate these restrictions.`
   }
 
-  // Build Gemini chat history from our messages
-  const history = messages.slice(0, -1).map((msg) => ({
-    role: msg.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: msg.content }],
-  }))
-
-  const chat = ai.chats.create({
-    model: GEMINI_MODEL,
-    config: { systemInstruction: systemPrompt },
-    history,
+  const response = await complete({
+    model: AI_MODEL,
+    messages: [{ role: 'system', content: systemPrompt }, ...messages],
   })
-
-  const lastMessage = messages[messages.length - 1]
-  const result = await chat.sendMessage({ message: lastMessage.content })
-  const response = result.text
-  if (!response) {
-    throw new Error('Empty response from AI')
-  }
 
   // Check if the response contains a recipe JSON
   const jsonMatch = response.match(/```json\n?([\s\S]*?)\n?```/)
@@ -335,7 +369,8 @@ Existing ingredient names in the database:
 ${ingredientList}`
 
   const { error, ...recipe } = await generateJson<Partial<GeneratedRecipe> & { error?: string }>(
-    [{ inlineData: { data: pdfBase64, mimeType } }, promptText],
+    [documentPart(pdfBase64, mimeType), { type: 'text', text: promptText }],
+    'recipe_extraction',
     EXTRACTION_SCHEMA
   )
 
@@ -397,6 +432,6 @@ ${recipeIngredients.map((i) => `- ${i}`).join('\n')}
 Existing ingredients in database:
 ${existingIngredients.length > 0 ? existingIngredients.map((i) => `- ${i}`).join('\n') : '(database is empty)'}`
 
-  const { matches } = await generateJson<{ matches: IngredientMatch[] }>(prompt, INGREDIENT_MATCHES_SCHEMA)
+  const { matches } = await generateJson<{ matches: IngredientMatch[] }>(prompt, 'ingredient_matches', INGREDIENT_MATCHES_SCHEMA)
   return matches
 }
