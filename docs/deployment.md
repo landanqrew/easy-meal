@@ -42,7 +42,7 @@ DATABASE_URL="DIRECT_NEON_URL" bun run db:push
 ## 2. Create the Vercel project
 
 1. Import the GitHub repository in Vercel.
-2. Leave **Root Directory** as the repository root. `vercel.json` sets the install and build commands and disables framework detection.
+2. Leave **Root Directory** as the repository root and set **Application Preset** to **Other**. Vercel may detect `packages/api` and `packages/web` and suggest the "Services" preset or separate projects; decline both, since `scripts/build-vercel.ts` builds everything into one deployment. `vercel.json` sets the install and build commands.
 3. Add the environment variables below, then deploy.
 
 Every push to `main` deploys to production; every other branch gets a preview deployment. CI (`.github/workflows/ci.yml`) still runs typecheck, lint and tests on GitHub.
@@ -58,10 +58,11 @@ Every push to `main` deploys to production; every other branch gets a preview de
 | `GOOGLE_CLIENT_SECRET` | All | Google OAuth client secret |
 | `BETTER_AUTH_URL` | Production | `https://your-domain` |
 | `FRONTEND_URL` | Production | `https://your-domain` |
-| `NODE_ENV` | All | `production` |
 | `SENTRY_DSN` | Optional | Sentry DSN |
 
 Leave `BETTER_AUTH_URL` and `FRONTEND_URL` unset for previews: the API falls back to the deployment's own `VERCEL_URL`.
+
+Don't set `NODE_ENV`: during the build it makes `bun install` skip devDependencies (Vite), and Vercel already sets it to `production` for functions at runtime.
 
 ## 4. Google OAuth
 
