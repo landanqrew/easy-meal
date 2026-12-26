@@ -15,8 +15,8 @@
   "dependencies": {
     "@easy-meal/shared": "workspace:*",
     "@hono/node-server": "^2.2.0",
-    "better-auth": "^1.4.17",
-    "drizzle-orm": "^0.45.1",
+    "better-auth": "^1.7.32",
+    "drizzle-orm": "^0.45.2",
     "hono": "^4.0.0",
     "openai": "^7.82.1",
     "postgres": "^3.4.8",
