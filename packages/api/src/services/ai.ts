@@ -1,9 +1,113 @@
-import { GoogleGenerativeAI } from '@google/generative-ai'
+import { GoogleGenAI, Type, type ContentListUnion, type Schema } from '@google/genai'
 import type { RecipePreferences, GeneratedRecipe } from '@easy-meal/shared'
+import { buildPreferencesPrompt } from '../lib/preferences'
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '')
+const apiKey = process.env.GEMINI_API_KEY
+if (!apiKey && process.env.NODE_ENV === 'production') {
+  throw new Error('GEMINI_API_KEY must be set in production')
+}
+
+const ai = new GoogleGenAI({ apiKey })
+
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
 
 export type { RecipePreferences, GeneratedRecipe }
+
+// ============================================================================
+// STRUCTURED OUTPUT
+// ============================================================================
+
+const INGREDIENT_CATEGORIES = ['produce', 'dairy', 'meat', 'seafood', 'pantry', 'frozen', 'bakery', 'beverages', 'other']
+const RECIPE_TYPES = ['full_meal', 'entree', 'side', 'dessert', 'appetizer', 'snack', 'drink', 'other']
+
+const RECIPE_PROPERTIES: Record<string, Schema> = {
+  title: { type: Type.STRING },
+  description: { type: Type.STRING },
+  servings: { type: Type.INTEGER },
+  prepTime: { type: Type.INTEGER },
+  cookTime: { type: Type.INTEGER },
+  cuisine: { type: Type.STRING },
+  type: { type: Type.STRING, enum: RECIPE_TYPES },
+  ingredients: {
+    type: Type.ARRAY,
+    items: {
+      type: Type.OBJECT,
+      properties: {
+        name: { type: Type.STRING },
+        quantity: { type: Type.NUMBER },
+        unit: { type: Type.STRING },
+        category: { type: Type.STRING, enum: INGREDIENT_CATEGORIES },
+        preparation: { type: Type.STRING },
+      },
+      required: ['name', 'quantity', 'unit', 'category'],
+    },
+  },
+  instructions: {
+    type: Type.ARRAY,
+    items: {
+      type: Type.OBJECT,
+      properties: {
+        stepNumber: { type: Type.INTEGER },
+        text: { type: Type.STRING },
+      },
+      required: ['stepNumber', 'text'],
+    },
+  },
+}
+
+const RECIPE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: RECIPE_PROPERTIES,
+  required: ['title', 'description', 'servings', 'prepTime', 'cookTime', 'cuisine', 'type', 'ingredients', 'instructions'],
+}
+
+// Extraction may legitimately find no recipe, so the model returns either a full recipe or an error marker
+const EXTRACTION_SCHEMA: Schema = {
+  anyOf: [
+    RECIPE_SCHEMA,
+    {
+      type: Type.OBJECT,
+      properties: { error: { type: Type.STRING, enum: ['no_recipe_found'] } },
+      required: ['error'],
+    },
+  ],
+}
+
+const INGREDIENT_MATCHES_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    matches: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          recipeIngredient: { type: Type.STRING },
+          matchedTo: { type: Type.STRING },
+          isNew: { type: Type.BOOLEAN },
+          category: { type: Type.STRING, enum: INGREDIENT_CATEGORIES },
+        },
+        required: ['recipeIngredient', 'matchedTo', 'isNew'],
+      },
+    },
+  },
+  required: ['matches'],
+}
+
+async function generateJson<T>(contents: ContentListUnion, responseSchema: Schema): Promise<T> {
+  const response = await ai.models.generateContent({
+    model: GEMINI_MODEL,
+    contents,
+    config: { responseMimeType: 'application/json', responseSchema },
+  })
+  if (!response.text) {
+    throw new Error('Empty response from AI')
+  }
+  return JSON.parse(response.text) as T
+}
+
+function isCompleteRecipe(recipe: Partial<GeneratedRecipe>): recipe is GeneratedRecipe {
+  return Boolean(recipe.title && recipe.ingredients?.length && recipe.instructions?.length)
+}
 
 // ============================================================================
 // RECIPE GENERATION
@@ -47,35 +151,19 @@ Respond ONLY with valid JSON matching this exact structure:
 }`
 
 export async function generateRecipe(preferences: RecipePreferences): Promise<GeneratedRecipe> {
-  const model = genAI.getGenerativeModel({ model: 'gemini-3-flash-preview' })
-
   const userPreferences = buildPreferencesPrompt(preferences)
 
-  const result = await model.generateContent([
-    RECIPE_GENERATION_PROMPT,
-    `\n\nUser Preferences:\n${userPreferences}`,
-  ])
+  const recipe = await generateJson<Partial<GeneratedRecipe>>(
+    `${RECIPE_GENERATION_PROMPT}\n\nUser Preferences:\n${userPreferences}`,
+    RECIPE_SCHEMA
+  )
 
-  const response = result.response.text()
-
-  // Extract JSON from response (handle markdown code blocks)
-  const jsonMatch = response.match(/```json\n?([\s\S]*?)\n?```/) || response.match(/\{[\s\S]*\}/)
-  if (!jsonMatch) {
-    throw new Error('Failed to parse recipe from AI response')
-  }
-
-  const jsonStr = jsonMatch[1] || jsonMatch[0]
-  const recipe = JSON.parse(jsonStr) as GeneratedRecipe
-
-  // Validate required fields
-  if (!recipe.title || !recipe.ingredients || !recipe.instructions) {
+  if (!isCompleteRecipe(recipe)) {
     throw new Error('Invalid recipe structure from AI')
   }
 
   return recipe
 }
-
-import { buildPreferencesPrompt } from '../lib/preferences'
 
 // ============================================================================
 // CHAT-BASED RECIPE GENERATION
@@ -142,8 +230,6 @@ export async function chatRecipeGeneration(
   messages: ChatMessage[],
   dietaryRestrictions?: string[]
 ): Promise<ChatRecipeResponse> {
-  const model = genAI.getGenerativeModel({ model: 'gemini-3-flash-preview' })
-
   let systemPrompt = CHAT_SYSTEM_PROMPT
   if (dietaryRestrictions?.length) {
     systemPrompt += `\n\nIMPORTANT: The user has the following dietary restrictions that MUST be respected: ${dietaryRestrictions.join(', ')}. Never suggest ingredients that violate these restrictions.`
@@ -151,21 +237,22 @@ export async function chatRecipeGeneration(
 
   // Build Gemini chat history from our messages
   const history = messages.slice(0, -1).map((msg) => ({
-    role: msg.role === 'assistant' ? 'model' as const : 'user' as const,
+    role: msg.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: msg.content }],
   }))
 
-  const chat = model.startChat({
-    history: [
-      { role: 'user', parts: [{ text: systemPrompt }] },
-      { role: 'model', parts: [{ text: "I'm ready to help you find the perfect recipe! What are you in the mood for?" }] },
-      ...history,
-    ],
+  const chat = ai.chats.create({
+    model: GEMINI_MODEL,
+    config: { systemInstruction: systemPrompt },
+    history,
   })
 
   const lastMessage = messages[messages.length - 1]
-  const result = await chat.sendMessage(lastMessage.content)
-  const response = result.response.text()
+  const result = await chat.sendMessage({ message: lastMessage.content })
+  const response = result.text
+  if (!response) {
+    throw new Error('Empty response from AI')
+  }
 
   // Check if the response contains a recipe JSON
   const jsonMatch = response.match(/```json\n?([\s\S]*?)\n?```/)
@@ -238,8 +325,6 @@ export async function extractRecipeFromPDF(
   mimeType: string,
   existingIngredientNames: string[]
 ): Promise<GeneratedRecipe> {
-  const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
-
   const ingredientList = existingIngredientNames.length > 0
     ? existingIngredientNames.map((n) => `- ${n}`).join('\n')
     : '(database is empty)'
@@ -249,29 +334,16 @@ export async function extractRecipeFromPDF(
 Existing ingredient names in the database:
 ${ingredientList}`
 
-  const result = await model.generateContent([
-    { inlineData: { data: pdfBase64, mimeType } },
-    promptText,
-  ])
+  const { error, ...recipe } = await generateJson<Partial<GeneratedRecipe> & { error?: string }>(
+    [{ inlineData: { data: pdfBase64, mimeType } }, promptText],
+    EXTRACTION_SCHEMA
+  )
 
-  const response = result.response.text()
-
-  // Check for no-recipe error response
-  const jsonMatch = response.match(/```json\n?([\s\S]*?)\n?```/) || response.match(/\{[\s\S]*\}/)
-  if (!jsonMatch) {
-    throw new Error('Failed to parse recipe from PDF')
-  }
-
-  const jsonStr = jsonMatch[1] || jsonMatch[0]
-  const parsed = JSON.parse(jsonStr)
-
-  if (parsed.error === 'no_recipe_found') {
+  if (error === 'no_recipe_found') {
     throw new Error('No recipe found in the uploaded PDF')
   }
 
-  const recipe = parsed as GeneratedRecipe
-
-  if (!recipe.title || !recipe.ingredients || !recipe.instructions) {
+  if (!isCompleteRecipe(recipe)) {
     throw new Error('Failed to parse recipe from PDF')
   }
 
@@ -317,8 +389,6 @@ export async function normalizeIngredients(
   recipeIngredients: string[],
   existingIngredients: string[]
 ): Promise<IngredientMatch[]> {
-  const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
-
   const prompt = `${INGREDIENT_MATCHING_PROMPT}
 
 Recipe ingredients to process:
@@ -327,16 +397,6 @@ ${recipeIngredients.map((i) => `- ${i}`).join('\n')}
 Existing ingredients in database:
 ${existingIngredients.length > 0 ? existingIngredients.map((i) => `- ${i}`).join('\n') : '(database is empty)'}`
 
-  const result = await model.generateContent(prompt)
-  const response = result.response.text()
-
-  const jsonMatch = response.match(/```json\n?([\s\S]*?)\n?```/) || response.match(/\{[\s\S]*\}/)
-  if (!jsonMatch) {
-    throw new Error('Failed to parse ingredient matches from AI response')
-  }
-
-  const jsonStr = jsonMatch[1] || jsonMatch[0]
-  const parsed = JSON.parse(jsonStr) as { matches: IngredientMatch[] }
-
-  return parsed.matches
+  const { matches } = await generateJson<{ matches: IngredientMatch[] }>(prompt, INGREDIENT_MATCHES_SCHEMA)
+  return matches
 }

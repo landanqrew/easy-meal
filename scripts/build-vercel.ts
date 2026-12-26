@@ -51,6 +51,8 @@ async function buildApi() {
     sourcemap: 'linked',
     naming: 'index.mjs',
     outdir: functionDir,
+    // Bun inlines NODE_ENV at bundle time and would otherwise default it to "development"
+    define: { 'process.env.NODE_ENV': '"production"' },
   })
   if (!result.success) {
     for (const log of result.logs) console.error(log)

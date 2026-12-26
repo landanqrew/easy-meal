@@ -190,6 +190,7 @@ For detailed instructions, including migrating data from Cloud SQL, see [docs/de
 | `BETTER_AUTH_URL` | Public URL (production only; previews use `VERCEL_URL`) |
 | `FRONTEND_URL` | Public URL (production only) |
 | `GEMINI_API_KEY` | Gemini API key |
+| `GEMINI_MODEL` | (Optional) Gemini model override, defaults to `gemini-3.8-flash` |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth credentials |
 | `SENTRY_DSN` | (Optional) Error tracking |
 
