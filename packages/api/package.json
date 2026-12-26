@@ -10,17 +10,20 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "test:integration": "RUN_AI_INTEGRATION=1 bun test src/services/ai.integration.test.ts"
+    "test:integration": "RUN_AI_INTEGRATION=1 bun test src/services/ai.integration.test.ts",
+    "test:mcp": "RUN_DB_INTEGRATION=1 bun test src/routes/mcp.integration.test.ts"
   },
   "dependencies": {
+    "@better-auth/oauth-provider": "^1.7.32",
     "@easy-meal/shared": "workspace:*",
     "@hono/node-server": "^2.2.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.2",
     "hono": "^4.0.0",
     "openai": "^7.82.1",
     "postgres": "^3.4.8",
-    "zod": "^4.3.6"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bun": "latest",

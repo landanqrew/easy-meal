@@ -7,6 +7,7 @@ import RouteErrorBoundary from './components/RouteErrorBoundary'
 import Login from './pages/Login'
 import Register from './pages/Register'
 
+const OAuthConsent = lazy(() => import('./pages/OAuthConsent'))
 const Profile = lazy(() => import('./pages/Profile'))
 const Household = lazy(() => import('./pages/Household'))
 const Recipes = lazy(() => import('./pages/Recipes'))
@@ -216,6 +217,7 @@ export default function App() {
         <Route path="/" element={<RouteErrorBoundary><Home /></RouteErrorBoundary>} />
         <Route path="/login" element={<RouteErrorBoundary><Login /></RouteErrorBoundary>} />
         <Route path="/register" element={<RouteErrorBoundary><Register /></RouteErrorBoundary>} />
+        <Route path="/oauth/consent" element={<RouteErrorBoundary><OAuthConsent /></RouteErrorBoundary>} />
         <Route
           path="/profile"
           element={

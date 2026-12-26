@@ -1,9 +1,11 @@
 import { Hono } from 'hono'
 // cors import removed - handling CORS manually
 import { sql } from 'drizzle-orm'
+import { oauthProviderAuthServerMetadata } from '@better-auth/oauth-provider'
 import type { HealthResponse } from '@easy-meal/shared'
 import { db } from './db'
 import { auth } from './lib/auth'
+import { getMcpResourceMetadata } from './lib/mcp-auth'
 import { initSentry } from './lib/sentry'
 import { errorHandler, rateLimit } from './middleware/error-handler'
 import { requestSizeLimit } from './middleware/security'
@@ -17,11 +19,17 @@ import mealPlans from './routes/meal-plans'
 import chat from './routes/chat'
 import discover from './routes/discover'
 import checkins from './routes/checkins'
+import { createMcpRouter } from './routes/mcp'
 
 // Initialize error tracking
 initSentry()
 
-const app = new Hono()
+type Bindings = {
+  /** Set only when an MCP tool dispatches a request in-process */
+  mcpUserId?: string
+}
+
+const app = new Hono<{ Bindings: Bindings }>()
 
 // CORS headers helper
 const addCorsHeaders = (response: Response, origin: string): Response => {
@@ -71,7 +79,12 @@ app.use('/api/*', async (c, next) => {
 })
 
 // Rate limiting for API routes (100 requests per minute)
-app.use('/api/*', rateLimit({ windowMs: 60 * 1000, max: 100 }))
+const rateLimitByIp = rateLimit({ windowMs: 60 * 1000, max: 100 })
+app.use('/api/*', async (c, next) => {
+  // The MCP router applies its own per-user limit
+  if (c.req.path === '/api/mcp' || c.env?.mcpUserId) return next()
+  return rateLimitByIp(c, next)
+})
 
 // Mount Better Auth handler
 app.on(['POST', 'GET'], '/api/auth/*', async (c) => {
@@ -81,6 +94,11 @@ app.on(['POST', 'GET'], '/api/auth/*', async (c) => {
   const response = await auth.handler(c.req.raw)
   return addCorsHeaders(response, origin)
 })
+
+// OAuth discovery for MCP clients (RFC 9728 and RFC 8414)
+const authServerMetadata = oauthProviderAuthServerMetadata(auth)
+app.get('/.well-known/oauth-protected-resource/api/mcp', async (c) => c.json(await getMcpResourceMetadata()))
+app.get('/.well-known/oauth-authorization-server/api/auth', (c) => authServerMetadata(c.req.raw))
 
 // Mount API routes
 app.route('/api/users', users)
@@ -93,6 +111,7 @@ app.route('/api/meal-plans', mealPlans)
 app.route('/api/chat', chat)
 app.route('/api/discover', discover)
 app.route('/api/checkins', checkins)
+app.route('/api/mcp', createMcpRouter((path, init, userId) => app.request(path, init, { mcpUserId: userId })))
 
 // Request logging in production
 if (process.env.NODE_ENV === 'production') {

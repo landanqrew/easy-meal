@@ -42,16 +42,16 @@ export async function errorHandler(c: Context, next: Next) {
 // Rate limiting helper (simple in-memory implementation)
 const rateLimitStore = new Map<string, { count: number; resetTime: number }>()
 
-export function rateLimit(options: { windowMs: number; max: number }) {
+export function rateLimit(options: { windowMs: number; max: number; key?: (c: Context) => string }) {
   return async (c: Context, next: Next) => {
-    const ip = c.req.header('x-forwarded-for') || 'unknown'
+    const key = options.key?.(c) ?? (c.req.header('x-forwarded-for') || 'unknown')
     const now = Date.now()
 
-    let record = rateLimitStore.get(ip)
+    let record = rateLimitStore.get(key)
 
     if (!record || now > record.resetTime) {
       record = { count: 0, resetTime: now + options.windowMs }
-      rateLimitStore.set(ip, record)
+      rateLimitStore.set(key, record)
     }
 
     record.count++
@@ -62,9 +62,9 @@ export function rateLimit(options: { windowMs: number; max: number }) {
 
     // Clean up old entries periodically
     if (Math.random() < 0.01) {
-      for (const [key, value] of rateLimitStore.entries()) {
+      for (const [storedKey, value] of rateLimitStore.entries()) {
         if (now > value.resetTime) {
-          rateLimitStore.delete(key)
+          rateLimitStore.delete(storedKey)
         }
       }
     }

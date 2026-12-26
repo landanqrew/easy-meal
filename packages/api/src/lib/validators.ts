@@ -2,10 +2,10 @@ import { z } from 'zod'
 
 // Shared field schemas
 const uuid = z.string().uuid()
-const mealType = z.enum(['breakfast', 'lunch', 'dinner', 'snack'])
-const groceryListStatus = z.enum(['active', 'completed', 'archived'])
-const recipeType = z.enum(['full_meal', 'entree', 'side', 'dessert', 'appetizer', 'snack', 'drink', 'other'])
-const ingredientCategory = z.enum(['produce', 'dairy', 'meat', 'seafood', 'pantry', 'frozen', 'bakery', 'beverages', 'other'])
+export const mealType = z.enum(['breakfast', 'lunch', 'dinner', 'snack'])
+export const groceryListStatus = z.enum(['active', 'completed', 'archived'])
+export const recipeType = z.enum(['full_meal', 'entree', 'side', 'dessert', 'appetizer', 'snack', 'drink', 'other'])
+export const ingredientCategory = z.enum(['produce', 'dairy', 'meat', 'seafood', 'pantry', 'frozen', 'bakery', 'beverages', 'other'])
 
 // ── Meal Plans ──────────────────────────────────────────────
 export const createMealPlanSchema = z.object({

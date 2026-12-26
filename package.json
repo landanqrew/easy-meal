@@ -18,7 +18,8 @@
     "format": "prettier --write \"packages/*/src/**/*.{ts,tsx}\"",
     "typecheck": "tsc --build",
     "test": "bun test packages/api/src && bun test packages/web/src",
-    "test:integration": "bun run --cwd packages/api test:integration"
+    "test:integration": "bun run --cwd packages/api test:integration",
+    "test:mcp": "bun run --cwd packages/api test:mcp"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^7.0.0",

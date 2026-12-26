@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
-import { signUp, signIn } from '../lib/auth'
+import { useLocation, useNavigate, Link } from 'react-router-dom'
+import { signUp, signIn, isOAuthRedirect } from '../lib/auth'
 import { colors, radius } from '../lib/theme'
 
 export default function Register() {
   const navigate = useNavigate()
+  const { search } = useLocation()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -21,7 +22,7 @@ export default function Register() {
       console.log('SignUp result:', result)
       if (result.error) {
         setError(result.error.message || 'Registration failed')
-      } else {
+      } else if (!isOAuthRedirect(result.data)) {
         navigate('/')
       }
     } catch (err: any) {
@@ -104,7 +105,7 @@ export default function Register() {
         </button>
 
         <p style={styles.footer}>
-          Already have an account? <Link to="/login" style={{ color: colors.primary, fontWeight: 600 }}>Sign in</Link>
+          Already have an account? <Link to={`/login${search}`} style={{ color: colors.primary, fontWeight: 600 }}>Sign in</Link>
         </p>
       </div>
     </div>
