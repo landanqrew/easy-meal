@@ -172,12 +172,9 @@ easy-meal/
 
 The web app and API deploy together as one Vercel project: Vercel serves the Vite build as static files and runs the Hono API as a Vercel Function under `/api/*`.
 
-1. Create a [Neon](https://neon.tech) database and push the schema with its direct connection string:
-   ```bash
-   DATABASE_URL="DIRECT_NEON_URL" bun run db:push
-   ```
+1. Create a [Neon](https://neon.tech) database.
 2. Import the repository in Vercel (root directory = repository root; `vercel.json` configures the build).
-3. Set the environment variables below and deploy. Pushes to `main` deploy to production.
+3. Set the environment variables below and deploy. Pushes to `main` deploy to production, and production builds apply pending database migrations (`db:push` is for local development only).
 
 For detailed instructions, including migrating data from Cloud SQL, see [docs/deployment.md](docs/deployment.md).
 

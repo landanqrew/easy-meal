@@ -29,3 +29,15 @@ jobs:
 
       - name: Test
         run: bun run test
+
+      # Generating from the committed snapshots needs no database. Anything but "No schema changes"
+      # (a new migration, or a rename prompt that drizzle-kit can't ask without a terminal) means one is missing
+      - name: Check migrations match schema
+        timeout-minutes: 2
+        run: |
+          output=$(bun run db:generate 2>&1 < /dev/null) || true
+          echo "$output"
+          if ! grep -q "No schema changes" <<< "$output"; then
+            echo "::error::The Drizzle schema changed without a migration. Run 'bun run db:generate' and commit the result."
+            exit 1
+          fi
