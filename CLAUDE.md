@@ -8,7 +8,7 @@ A web application that streamlines meal preparation — from AI-powered recipe c
 - **Backend**: Bun, Hono, TypeScript
 - **Database**: PostgreSQL with Drizzle ORM
 - **Auth**: Better Auth (email/password + Google OAuth)
-- **AI**: Google Gemini (recipe generation)
+- **AI**: OpenRouter (default model `google/gemini-3.8-flash`, override with `AI_MODEL`) via the `openai` SDK
 - **Deployment**: Vercel — one project: static SPA + Hono as a Vercel Function (`scripts/build-vercel.ts`), Neon Postgres
 - **Monorepo**: Bun workspaces (`packages/api`, `packages/web`, `packages/shared`)
 

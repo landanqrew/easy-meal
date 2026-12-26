@@ -16,7 +16,7 @@ A web application that streamlines meal preparation—from AI-powered recipe cre
 - **Backend**: Bun, Hono, TypeScript
 - **Database**: PostgreSQL with Drizzle ORM
 - **Authentication**: Better Auth (email/password + Google OAuth)
-- **AI**: Google Gemini 3.0 Flash
+- **AI**: Gemini 3.8 Flash via OpenRouter
 - **Deployment**: Vercel (static SPA + Hono as a Vercel Function), Neon Postgres
 
 ## Prerequisites
@@ -24,7 +24,7 @@ A web application that streamlines meal preparation—from AI-powered recipe cre
 - [Bun](https://bun.sh/) v1.0+
 - [Node.js](https://nodejs.org/) v20+ (for web package)
 - [Docker](https://www.docker.com/) (for local PostgreSQL)
-- [Google AI API Key](https://aistudio.google.com/apikey) (for recipe generation)
+- [OpenRouter API key](https://openrouter.ai/keys) (for recipe generation)
 
 ## Local Development
 
@@ -63,8 +63,8 @@ BETTER_AUTH_URL=http://localhost:3001
 # Frontend URL (for CORS)
 FRONTEND_URL=http://localhost:5173
 
-# Google AI (get from https://aistudio.google.com/apikey)
-GEMINI_API_KEY=your-gemini-api-key
+# AI via OpenRouter (get from https://openrouter.ai/keys)
+OPENROUTER_API_KEY=your-openrouter-api-key
 
 # Google OAuth (optional - get from https://console.cloud.google.com/apis/credentials)
 GOOGLE_CLIENT_ID=your-google-client-id
@@ -189,7 +189,8 @@ For detailed instructions, including migrating data from Cloud SQL, see [docs/de
 | `BETTER_AUTH_SECRET` | Session signing secret |
 | `BETTER_AUTH_URL` | Public URL (production only; previews use `VERCEL_URL`) |
 | `FRONTEND_URL` | Public URL (production only) |
-| `GEMINI_API_KEY` | Gemini API key |
+| `OPENROUTER_API_KEY` | OpenRouter API key |
+| `AI_MODEL` | (Optional) OpenRouter model id, defaults to `google/gemini-3.8-flash` |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth credentials |
 | `SENTRY_DSN` | (Optional) Error tracking |
 
