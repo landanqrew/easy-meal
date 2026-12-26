@@ -17,8 +17,8 @@ The frontend and API share one origin, so auth cookies work without CORS or a pr
 
 1. Create a project at [neon.tech](https://neon.tech) (or through the Neon integration in the Vercel marketplace).
 2. Copy both connection strings from the Neon dashboard:
-   - **Pooled** (host contains `-pooler`): used by the app at runtime.
-   - **Direct** (no `-pooler`): used for schema changes and data migration.
+   - **Pooled** (host contains `-pooler`): used by the app at runtime and by production builds to run migrations.
+   - **Direct** (no `-pooler`): used for data migration.
 
 Both need `?sslmode=require`.
 
@@ -33,11 +33,7 @@ pg_dump --no-owner --no-acl -Fc \
 pg_restore --no-owner --no-acl -d "DIRECT_NEON_URL" easymeal.dump
 ```
 
-For a fresh database, push the schema instead:
-
-```bash
-DATABASE_URL="DIRECT_NEON_URL" bun run db:push
-```
+For a fresh database there is nothing to do: the first production deployment creates the schema by running the migrations (see [Database migrations](#database-migrations)).
 
 ## 2. Create the Vercel project
 
@@ -45,13 +41,13 @@ DATABASE_URL="DIRECT_NEON_URL" bun run db:push
 2. Leave **Root Directory** as the repository root. `vercel.json` sets the install and build commands and disables framework detection.
 3. Add the environment variables below, then deploy.
 
-Every push to `main` deploys to production; every other branch gets a preview deployment. CI (`.github/workflows/ci.yml`) still runs typecheck, lint and tests on GitHub.
+Every push to `main` deploys to production and applies pending database migrations; every other branch gets a preview deployment. CI (`.github/workflows/ci.yml`) still runs typecheck, lint and tests on GitHub.
 
 ## 3. Environment variables
 
 | Variable | Environments | Value |
 |----------|--------------|-------|
-| `DATABASE_URL` | All | Neon **pooled** connection string |
+| `DATABASE_URL` | All | Neon **pooled** connection string. Production builds need it too, to run migrations |
 | `BETTER_AUTH_SECRET` | All | `openssl rand -base64 32` |
 | `OPENROUTER_API_KEY` | All | OpenRouter API key (API fails to start in production without it) |
 | `AI_MODEL` | Optional | OpenRouter model id; defaults to `google/gemini-3.8-flash` |
@@ -77,7 +73,7 @@ Preview URLs change per deployment, so Google sign-in only works on production. 
 
 AI assistants connect to `https://your-domain/api/mcp`. They register themselves, then send the user through the normal login and a consent page (OAuth 2.1), so there are no keys to configure.
 
-- **Database**: the OAuth tables must exist before clients can connect. For an existing database, run `db:push` against the **direct** connection string and review the changes it lists; they should only add the `jwks` and `oauth_*` tables.
+- **Database**: the OAuth tables (`jwks` and `oauth_*`) are created by migration `0003`, applied on deploy.
 - **URLs**: `BETTER_AUTH_URL` determines the MCP server's identity, and `FRONTEND_URL` where the login and consent pages live. Changing `BETTER_AUTH_URL` invalidates existing connections.
 - **Access**: a connection can act on the user's whole household. Access tokens last 1 hour and are renewed with refresh tokens valid for 30 days. Users can disconnect an app from their profile page, which cuts off its access immediately.
 
@@ -86,6 +82,15 @@ To connect from Claude Code:
 ```bash
 claude mcp add --transport http easy-meal https://your-domain/api/mcp
 ```
+
+## Database migrations
+
+Production builds apply pending migrations from `packages/api/drizzle` with `bun run db:migrate`, after the build succeeds and before the deployment goes live. Only builds with `VERCEL_ENV=production` migrate; previews and local builds never do. A failed migration fails the build, so the previous deployment keeps serving. A production build without `DATABASE_URL` fails immediately.
+
+- **`db:push` is for local development only.** Never run it against production.
+- **To change the schema**, edit `packages/api/src/db/*.ts`, run `bun run db:generate`, review the generated SQL and commit it with the code. CI fails if the schema changed without a matching migration.
+- **Migrations must work with the code that is already live.** The previous deployment keeps serving while the new build migrates, so for a moment the old code runs against the new schema. Removing or renaming a column therefore takes two deploys: first ship code that no longer uses the column, then ship the migration that drops or renames it.
+- Migration history lives in `drizzle.__drizzle_migrations`.
 
 ## Limits to know
 
@@ -105,3 +110,5 @@ curl localhost:4010/health
 ## Rollback
 
 In the Vercel dashboard, open a previous production deployment and choose **Instant Rollback**.
+
+A rollback only changes the code: migrations that already ran stay applied, so the rolled-back code runs against the newer schema. To undo a migration, write a new migration that reverses it, or restore the database from a Neon branch.

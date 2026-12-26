@@ -36,7 +36,9 @@ packages/
 | `bun run dev` | Start both API and web dev servers |
 | `bun run typecheck` | TypeScript type checking |
 | `bun run lint` | ESLint across all packages |
-| `bun run db:push` | Push Drizzle schema to database |
+| `bun run db:push` | Push Drizzle schema to the local database (never production) |
+| `bun run db:generate` | Generate a migration from schema changes |
+| `bun run db:migrate` | Apply pending migrations (production builds run this automatically) |
 | `bun run db:studio` | Open Drizzle Studio GUI |
 | `bun run test` | Run unit tests (bun test) |
 | `bun run test:mcp` | Run the MCP + OAuth integration tests (needs the database running) |
@@ -64,6 +66,8 @@ See `design.md` for the full design system. Key points:
 - AI generation uses structured preference selection (not free-text prompts)
 - Run `bun run test` to verify changes; also verify via typecheck
 - Database runs on port 5433 (not default 5432) to avoid conflicts
+- Schema changes need a migration: edit the schema, run `bun run db:generate`, commit the SQL. `db:push` is for local development only. Production deploys run `db:migrate` (see `docs/deployment.md`)
+- The old code briefly runs against the new schema during a deploy, so removing or renaming a column takes two deploys (stop using it, then drop it). A Vercel rollback does not undo migrations
 
 ## Current Priorities
 

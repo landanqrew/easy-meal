@@ -63,9 +63,23 @@ async function buildApi() {
   await writeJson(`${functionDir}/.vc-config.json`, functionConfig)
 }
 
+// Only production deployments migrate; previews and local builds never touch the database.
+// A failed migration throws, failing the build so the previous deployment stays live.
+async function migrateDatabase() {
+  console.log('Applying database migrations')
+  await $`bun run db:migrate`
+}
+
+const isProduction = process.env.VERCEL_ENV === 'production'
+// drizzle.config.ts falls back to a localhost URL, so check before building rather than migrate the wrong database
+if (isProduction && !process.env.DATABASE_URL) {
+  throw new Error('DATABASE_URL must be set for production builds: it is needed to run database migrations')
+}
+
 await rm(outputDir, { recursive: true, force: true })
 await mkdir(functionDir, { recursive: true })
 await buildWeb()
 await buildApi()
 await writeJson(`${outputDir}/config.json`, { version: 3, routes })
 console.log(`Vercel build output written to ${outputDir}`)
+if (isProduction) await migrateDatabase()
