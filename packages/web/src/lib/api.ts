@@ -33,6 +33,7 @@ export async function apiDelete(path: string): Promise<void> {
 }
 
 export const queryKeys = {
+  connections: ['connections'] as const,
   recipes: ['recipes'] as const,
   recipesFiltered: (params: { page: number; search: string; sort: string; type: string; tag: string }) =>
     ['recipes', 'list', params.page, params.search, params.sort, params.type, params.tag] as const,

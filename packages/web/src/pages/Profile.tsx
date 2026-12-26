@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useSession, signOut } from '../lib/auth'
 import { colors, shadows, radius } from '../lib/theme'
 import { apiPatch } from '../lib/api'
+import ConnectedApps from '../components/ConnectedApps'
 import type { DietaryRestriction } from '@easy-meal/shared'
 
 const DIETARY_OPTIONS: DietaryRestriction[] = [
@@ -167,6 +168,8 @@ export default function Profile() {
         <button onClick={handleSave} className="btn-primary" style={{ width: '100%', padding: '0.75rem 1.5rem', fontSize: '1rem' }} disabled={saving}>
           {saving ? 'Saving...' : 'Save Changes'}
         </button>
+
+        <ConnectedApps />
       </div>
     </div>
   )

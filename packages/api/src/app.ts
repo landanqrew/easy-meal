@@ -19,6 +19,7 @@ import mealPlans from './routes/meal-plans'
 import chat from './routes/chat'
 import discover from './routes/discover'
 import checkins from './routes/checkins'
+import connections from './routes/connections'
 import { createMcpRouter } from './routes/mcp'
 
 // Initialize error tracking
@@ -111,6 +112,7 @@ app.route('/api/meal-plans', mealPlans)
 app.route('/api/chat', chat)
 app.route('/api/discover', discover)
 app.route('/api/checkins', checkins)
+app.route('/api/connections', connections)
 app.route('/api/mcp', createMcpRouter((path, init, userId) => app.request(path, init, { mcpUserId: userId })))
 
 // Request logging in production

@@ -79,7 +79,7 @@ AI assistants connect to `https://your-domain/api/mcp`. They register themselves
 
 - **Database**: the OAuth tables must exist before clients can connect. For an existing database, run `db:push` against the **direct** connection string and review the changes it lists; they should only add the `jwks` and `oauth_*` tables.
 - **URLs**: `BETTER_AUTH_URL` determines the MCP server's identity, and `FRONTEND_URL` where the login and consent pages live. Changing `BETTER_AUTH_URL` invalidates existing connections.
-- **Access**: a connection can act on the user's whole household. Access tokens last 1 hour and are renewed with refresh tokens valid for 30 days.
+- **Access**: a connection can act on the user's whole household. Access tokens last 1 hour and are renewed with refresh tokens valid for 30 days. Users can disconnect an app from their profile page, which cuts off its access immediately.
 
 To connect from Claude Code:
 

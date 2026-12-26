@@ -168,6 +168,31 @@ describe.skipIf(!enabled)('MCP server', () => {
     expect((await callTool('list_grocery_lists')).isError).toBe(false)
   })
 
+  test('disconnecting an app revokes its access and refresh tokens immediately', async () => {
+    const { clientId, accessToken, refreshToken } = await getTokens(aliceCookie)
+    const other = await getTokens(aliceCookie)
+    const bearer = { Authorization: `Bearer ${accessToken}`, Accept: 'application/json, text/event-stream' }
+    expect((await postJson('/api/mcp', initialize, bearer)).status).toBe(200)
+
+    const listed = await (await request('/api/connections', { headers: { Cookie: aliceCookie } })).json()
+    expect(listed.data.apps.map((a: any) => a.clientId)).toContain(clientId)
+
+    const disconnect = (cookie: string) =>
+      request(`/api/connections/${clientId}`, { method: 'DELETE', headers: { Cookie: cookie } })
+    expect((await disconnect(await createUser('carol'))).status).toBe(404)
+    expect((await postJson('/api/mcp', initialize, bearer)).status).toBe(200)
+
+    expect((await disconnect(aliceCookie)).status).toBe(200)
+    const revoked = await postJson('/api/mcp', initialize, bearer)
+    expect(revoked.status).toBe(401)
+    expect(revoked.headers.get('www-authenticate')).toContain('resource_metadata=')
+    const refresh = await requestToken({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: clientId })
+    expect(refresh.ok).toBe(false)
+
+    const stillConnected = { ...bearer, Authorization: `Bearer ${other.accessToken}` }
+    expect((await postJson('/api/mcp', initialize, stillConnected)).status).toBe(200)
+  })
+
   test('recipe, meal plan and grocery tools work end to end', async () => {
     const created = await alice('create_recipe', {
       title: 'Pancakes',
